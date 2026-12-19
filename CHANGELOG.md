@@ -6,6 +6,19 @@ added since your project's last update before it runs `copier update`.
 Versions are date-based: `YY.WW.D` (ISO year, week and weekday, as printed by
 `date +%y.%V.%u`), one section per day.
 
+## 26.51.6 - 2026-12-19
+
+### Changed
+
+- `gunicorn.conf.py` loads the app once in the gunicorn master (`preload_app`)
+  and freezes its objects with `gc.freeze()` before the workers are forked, so
+  workers share that memory instead of each holding a copy. A project measured
+  with 9 workers went from about 850 MiB to 390 MiB. Code that runs at import
+  time now runs once in the master: a thread started or a socket opened there is
+  not safe to use in the workers. The OpenTelemetry and Sentry setup in
+  `settings.py` is unaffected. A customised `gunicorn.conf.py` may conflict on
+  `copier update`.
+
 ## 26.41.5 - 2026-10-09
 
 ### Added

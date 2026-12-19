@@ -33,6 +33,7 @@ class VendorConfig(TypedDict):
 
 GITHUB_REPO_RE = re.compile(r"https://github\.com/([^/]+/[^/]+)/")
 GITHUB_API_HEADERS = {"Accept": "application/vnd.github+json"}
+SOURCE_MAP_RE = re.compile(rb"^(?://|/\*)# sourceMappingURL=.*\n?", re.MULTILINE)
 
 
 class Command(BaseCommand):
@@ -274,14 +275,19 @@ class Command(BaseCommand):
         timeout: int,
         dest: Path,
     ) -> None:
-        """Download a single vendor file."""
+        """Download a single vendor file, without its source map comment."""
         self._info(f"Downloading {name}: {url}")
         try:
             async with session.get(
                 url, timeout=aiohttp.ClientTimeout(total=timeout)
             ) as response:
+                if response.status != HTTPStatus.OK:
+                    raise CommandError(
+                        f"Failed to download {name}: HTTP {response.status}"
+                    )
                 content = await response.read()
-            dest.write_bytes(content)
+            # collectstatic fails on a map comment whose map is not vendored.
+            dest.write_bytes(SOURCE_MAP_RE.sub(b"", content))
         except (aiohttp.ClientError, OSError) as exc:
             raise CommandError(f"Failed to download {name}: {exc}") from exc
 

@@ -6,6 +6,17 @@ added since your project's last update before it runs `copier update`.
 Versions are date-based: `YY.WW.D` (ISO year, week and weekday, as printed by
 `date +%y.%V.%u`), one section per day.
 
+## 26.51.6 - 2026-12-19
+
+### Fixed
+
+- `sync_vendors` removes the `sourceMappingURL` comment from the files it
+  downloads, as their source maps are not vendored. Before, `collectstatic`
+  failed on bundles that end with one, such as datastar's `datastar-rocket.js`.
+  A file vendored before keeps its comment until its next update: delete that
+  last line by hand if `collectstatic` fails on it. A download that does not
+  return HTTP 200 now fails the sync instead of vendoring the error page.
+
 ## 26.41.5 - 2026-10-09
 
 ### Added

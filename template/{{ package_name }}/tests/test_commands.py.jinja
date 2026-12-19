@@ -486,6 +486,45 @@ class TestSyncVendors:
         ).read_bytes() == b"fake content"
         assert (tmp_path / "tailwind" / "daisyui.mjs").read_bytes() == b"fake content"
 
+    @pytest.mark.parametrize(
+        "comment",
+        [b"//# sourceMappingURL=lib.js.map", b"/*# sourceMappingURL=lib.css.map */"],
+    )
+    def test_download_strips_source_map_comment(
+        self, vendors_path, tmp_path, mocker, comment
+    ):
+        """collectstatic fails on a map comment whose map is not vendored."""
+        (tmp_path / "static" / "vendor").mkdir(parents=True)
+        (tmp_path / "tailwind").mkdir(parents=True)
+        mocker.patch(
+            "{{ package_name }}.management.commands.sync_vendors.Command._latest_github_version",
+            return_value="2.0.8",
+        )
+        mocker.patch(
+            "aiohttp.ClientSession.get",
+            return_value=_make_get_cm(mocker, body=b"code();\n" + comment + b"\n"),
+        )
+        call_command("sync_vendors", "--no-input")
+        assert (tmp_path / "static" / "vendor" / "htmx.js").read_bytes() == b"code();\n"
+
+    def test_download_http_status_error_raises_command_error(
+        self, vendors_path, tmp_path, mocker
+    ):
+        """A non-200 response fails the sync rather than vendoring an error page."""
+        (tmp_path / "static" / "vendor").mkdir(parents=True)
+        (tmp_path / "tailwind").mkdir(parents=True)
+        mocker.patch(
+            "{{ package_name }}.management.commands.sync_vendors.Command._latest_github_version",
+            return_value="2.0.8",
+        )
+        mocker.patch(
+            "aiohttp.ClientSession.get",
+            return_value=_make_get_cm(mocker, status=404),
+        )
+        with pytest.raises(CommandError, match="HTTP 404"):
+            call_command("sync_vendors", "--no-input")
+        assert not (tmp_path / "static" / "vendor" / "htmx.js").exists()
+
     def test_download_http_error_raises_command_error(self, vendors_path, mocker):
         """_download_file ClientError path: raises CommandError."""
         mocker.patch(

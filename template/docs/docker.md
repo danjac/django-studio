@@ -106,7 +106,7 @@ set -euo pipefail
 exec gunicorn --config gunicorn.conf.py config.asgi:application
 ```
 
-**`gunicorn.conf.py`** — configuration (binding, workers, logging, timeouts, memory-aware `max_requests`):
+**`gunicorn.conf.py`** — configuration (binding, workers, memory shared between workers, logging, timeouts, memory-aware `max_requests`):
 
 ```python
 import multiprocessing
@@ -115,6 +115,7 @@ import psutil
 bind = "0.0.0.0:8000"
 worker_class = "uvicorn.workers.UvicornWorker"
 workers = multiprocessing.cpu_count() + 1
+preload_app = True
 
 accesslog = "-"
 errorlog = "-"
@@ -126,6 +127,19 @@ memory = int(psutil.virtual_memory().total * 0.7 // (2**20))
 max_requests = max(200, memory * 50 // 1024)
 max_requests_jitter = max_requests // 20
 ```
+
+With `preload_app`, the master imports the app once and the workers are forked from
+it, so they share its memory through copy-on-write instead of each holding a copy.
+The `when_ready` hook builds Django's lazy caches, closes the database connections
+and calls [`gc.freeze()`](https://docs.python.org/3/library/gc.html#gc.freeze)
+before the fork: without it, the first garbage collection in each worker writes to
+every object and copies the shared pages. `post_fork` turns the collector back on
+in each worker.
+
+Code that runs at import time now runs once, in the master. A thread started there
+does not survive the fork, and a socket opened there is shared by every worker. The
+OpenTelemetry and Sentry SDKs set up in `settings.py` handle this themselves: each
+worker gets its own export thread.
 
 ## Best Practices
 

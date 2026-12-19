@@ -6,6 +6,14 @@ added since your project's last update before it runs `copier update`.
 Versions are date-based: `YY.WW.D` (ISO year, week and weekday, as printed by
 `date +%y.%V.%u`), one section per day.
 
+## 26.51.6 - 2026-12-19
+
+### Fixed
+
+- `just issue` and `just studio` pass the title and body to `gh` as environment
+  variables instead of pasting them into the shell command, so backticks and
+  `$(...)` in an issue body are no longer run as commands.
+
 ## 26.41.5 - 2026-10-09
 
 ### Added
